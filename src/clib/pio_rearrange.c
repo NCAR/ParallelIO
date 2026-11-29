@@ -241,6 +241,16 @@ compute_maxIObuffersize(MPI_Comm io_comm, io_desc_t *iodesc)
             totiosize += iosize;
         }
     }
+    /* The serial read path (pio_read_darray_nc_serial()) has IO task 0 read
+     * every other IO task's data into this buffer and send it back using that
+     * task's llen -- not its region sum. The subset rearranger collapses
+     * duplicate offsets when it builds iomap, so rllen (and hence the region
+     * sum computed above) can be strictly less than llen, and maxiobuflen
+     * would then be too small for the MPI_Send. Take the larger of the two so
+     * maxiobuflen bounds both. */
+    if (iodesc->llen > totiosize)
+        totiosize = iodesc->llen;
+
     PLOG((2, "compute_maxIObuffersize got totiosize = %lld", totiosize));
 
     /* Share the max io buffer size with all io tasks. */
